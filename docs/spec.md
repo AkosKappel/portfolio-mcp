@@ -1,0 +1,46 @@
+# Spec
+
+Portfolio MCP lets anyone ask an AI assistant about Ákos Kappel's work, and matches a job description against it. Source: portfolio backlog item S-23 (2026-12-09).
+
+## Goals
+
+1. **MCP server** (FastMCP, Streamable HTTP) that serves the portfolio content as tools and resources: projects, experience and skills. Anyone can add it to Claude or another MCP client.
+2. **Job-match agent** (FastAPI) that takes a job description and returns structured output: matched and missing skills, each backed by a link to a portfolio page. It reads full pages through the MCP server's tools.
+3. **Production parts:** pytest tests and an eval suite in CI (prompt-injection cases included), Docker, GitHub Actions, OpenTelemetry traces with tokens and cost per request, secrets kept out of the code.
+
+Not in scope: an LLM inside the MCP server, routing the portfolio chat (`portfolio-assistant`) through this server, replacing its recruiter mode.
+
+## Content source
+
+The portfolio site publishes everything the server needs as plain text:
+
+| URL | Contents |
+| --- | --- |
+| `https://akoskappel.dev/llms.txt` | Index of pages |
+| `https://akoskappel.dev/llms-full.txt` | All content in one file |
+| `https://akoskappel.dev/projects/<slug>.md` | One project page |
+| `https://akoskappel.dev/experience/<id>.md` | One job |
+
+The server reads these over HTTP and keeps no copy in the repository, so the portfolio stays the single source.
+
+## Stack
+
+| Part | Choice |
+| --- | --- |
+| Language | Python 3.14, uv, ruff, pytest |
+| MCP server | FastMCP, Streamable HTTP |
+| Agent service | FastAPI |
+| LLM layer | Pydantic AI: structured output, MCP client, OpenTelemetry built in |
+| LLM provider | Free tiers with fallback (Gemini via Google AI Studio, Groq, OpenRouter). No payment method on any account |
+
+## Hosting
+
+On the home server, like the other self-hosted apps: `~/deploy/portfolio-mcp` with Docker Compose, the image from GHCR, nginx in front, a subdomain of `akoskappel.dev`. The agent endpoint gets a rate limit, because each request costs free-tier quota. Azure Container Apps with Terraform is an optional later step.
+
+## Milestones
+
+1. MCP server with tools and resources over the portfolio content, tested in memory.
+2. Docker image, CI, deploy on the home server, link from the portfolio's `/assistant` page.
+3. Job-match agent with structured output and an eval suite in CI.
+4. OpenTelemetry traces with tokens and cost per request.
+5. Portfolio: project page, Python MCP and agents in `skills.ts`.
