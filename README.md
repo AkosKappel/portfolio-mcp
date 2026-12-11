@@ -4,6 +4,19 @@ An MCP server that lets an AI assistant answer questions about [Ákos Kappel](ht
 
 Status: in development. Design and milestones are in [docs/spec.md](docs/spec.md).
 
+## Tools and resources
+
+| Name | What it returns |
+| --- | --- |
+| `get_profile(section?)` | The whole profile, or one section: Contact, About, Experience, Education, Skills, Projects |
+| `list_pages()` | Projects and work case studies with a one-line summary |
+| `get_page(kind, slug)` | The full page of a project or case study: stack, features, technical details |
+| `search(query, limit?)` | Profile and page sections that mention the keywords, each with its page URL |
+| `portfolio://profile` | The whole profile |
+| `portfolio://projects/{slug}`, `portfolio://experience/{slug}` | One full page |
+
+Content is read from the site's Markdown exports ([llms.txt](https://akoskappel.dev/llms.txt)) and cached for an hour, so the portfolio stays the only source.
+
 ## Development
 
 Requires [uv](https://docs.astral.sh/uv/).

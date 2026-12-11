@@ -1,0 +1,142 @@
+"""Portfolio content, read from the plain-text exports of akoskappel.dev."""
+
+import asyncio
+import re
+import time
+from dataclasses import dataclass, replace
+from typing import Literal
+
+import httpx2
+
+SITE = "https://akoskappel.dev"
+CACHE_SECONDS = 3600
+
+Kind = Literal["project", "case_study"]
+# For each page kind: its heading in llms.txt and the path its pages live under.
+KINDS: dict[str, tuple[str, str]] = {
+    "project": ("Projects", "projects"),
+    "case_study": ("Work case studies", "experience"),
+}
+PAGE_LINK = re.compile(
+    r"^- \[(?P<title>[^\]]+)\]\((?P<url>\S+)/(?P<slug>[\w-]+)\.md\): (?P<summary>.+)$"
+)
+TERM = re.compile(r"[\w+#.]+")
+
+
+@dataclass(frozen=True)
+class Page:
+    kind: Kind
+    slug: str
+    title: str
+    summary: str
+    url: str
+
+
+@dataclass(frozen=True)
+class Section:
+    title: str
+    url: str
+    text: str
+
+
+def parse_pages(llms_txt: str) -> list[Page]:
+    """Projects and work case studies listed in llms.txt."""
+    headings = {heading: kind for kind, (heading, _) in KINDS.items()}
+    pages = []
+    for block in re.split(r"\n(?=## )", llms_txt):
+        heading, _, body = block.partition("\n")
+        kind = headings.get(heading.removeprefix("## "))
+        if kind is None:
+            continue
+        for line in body.splitlines():
+            if match := PAGE_LINK.match(line):
+                url = f"{match['url']}/{match['slug']}"
+                pages.append(Page(kind, match["slug"], match["title"], match["summary"], url))
+    return pages
+
+
+def profile_section(profile: str, name: str) -> str:
+    """One `## ` section of llms-full.txt, matched case-insensitively."""
+    blocks = re.split(r"\n(?=## )", profile)
+    for block in blocks[1:]:
+        if block.partition("\n")[0].removeprefix("## ").lower() == name.lower():
+            return block.strip()
+    available = ", ".join(block.partition("\n")[0].removeprefix("## ") for block in blocks[1:])
+    raise ValueError(f"Unknown section {name!r}. Available: {available}")
+
+
+def split_sections(markdown: str, url: str | None = None) -> list[Section]:
+    """Split Markdown at its #, ## and ### headings.
+
+    Without a url, each section links to the site page named after its `## ` heading,
+    which is how llms-full.txt is laid out (## Skills -> /skills).
+    """
+    sections = []
+    h2 = ""
+    for block in re.split(r"\n(?=#{1,3} )", markdown.strip()):
+        heading = block.partition("\n")[0]
+        title = heading.lstrip("#").strip()
+        if heading.startswith("## "):
+            h2 = title
+        page_url = url or (f"{SITE}/{h2.lower()}" if h2 else SITE)
+        sections.append(Section(title, page_url, block.strip()))
+    return sections
+
+
+def search_sections(sections: list[Section], query: str, limit: int) -> list[Section]:
+    """Sections that contain the most query terms as whole words, best first."""
+    terms = {term.strip(".") for term in TERM.findall(query.lower())} - {""}
+    patterns = [re.compile(rf"(?<!\w){re.escape(term)}(?!\w)", re.IGNORECASE) for term in terms]
+    scored = []
+    for section in sections:
+        counts = [len(pattern.findall(section.text)) for pattern in patterns]
+        matched = sum(1 for count in counts if count)
+        if matched:
+            scored.append((matched, sum(counts), section))
+    scored.sort(key=lambda item: (item[0], item[1]), reverse=True)
+    return [section for _, _, section in scored[:limit]]
+
+
+class Portfolio:
+    """Reads the site's Markdown and keeps each file for CACHE_SECONDS."""
+
+    def __init__(self, client: httpx2.AsyncClient) -> None:
+        self._client = client
+        self._cache: dict[str, tuple[float, str]] = {}
+
+    async def _fetch(self, path: str) -> str:
+        cached = self._cache.get(path)
+        if cached and time.monotonic() - cached[0] < CACHE_SECONDS:
+            return cached[1]
+        response = await self._client.get(path)
+        response.raise_for_status()
+        self._cache[path] = (time.monotonic(), response.text)
+        return response.text
+
+    async def profile(self) -> str:
+        return await self._fetch("/llms-full.txt")
+
+    async def pages(self) -> list[Page]:
+        return parse_pages(await self._fetch("/llms.txt"))
+
+    async def page(self, kind: Kind, slug: str) -> str:
+        # Only slugs listed in llms.txt are fetched, so callers cannot reach other paths.
+        known = {page.slug for page in await self.pages() if page.kind == kind}
+        if slug not in known:
+            raise ValueError(f"Unknown {kind} {slug!r}. Known: {', '.join(sorted(known))}")
+        return await self._fetch(f"/{KINDS[kind][1]}/{slug}.md")
+
+    async def search(self, query: str, limit: int) -> list[Section]:
+        pages = await self.pages()
+        profile, *texts = await asyncio.gather(
+            self.profile(), *(self.page(page.kind, page.slug) for page in pages)
+        )
+        # Profile entries such as "### SkySense (2026, personal)" link to their own page.
+        urls = {page.title: page.url for page in pages}
+        sections = [
+            replace(section, url=urls.get(section.title.split(" (")[0], section.url))
+            for section in split_sections(profile)
+        ]
+        for page, text in zip(pages, texts, strict=True):
+            sections += split_sections(text, page.url)
+        return search_sections(sections, query, limit)

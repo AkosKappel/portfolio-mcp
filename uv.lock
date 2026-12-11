@@ -632,6 +632,7 @@ version = "0.1.0"
 source = { editable = "." }
 dependencies = [
     { name = "fastmcp" },
+    { name = "httpx2" },
 ]
 
 [package.dev-dependencies]
@@ -641,7 +642,10 @@ dev = [
 ]
 
 [package.metadata]
-requires-dist = [{ name = "fastmcp", specifier = ">=4.2.8" }]
+requires-dist = [
+    { name = "fastmcp", specifier = ">=4.2.8" },
+    { name = "httpx2", specifier = ">=2.18.1" },
+]
 
 [package.metadata.requires-dev]
 dev = [

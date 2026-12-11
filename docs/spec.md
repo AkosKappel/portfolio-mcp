@@ -39,7 +39,7 @@ On the home server, like the other self-hosted apps: `~/deploy/portfolio-mcp` wi
 
 ## Milestones
 
-1. MCP server with tools and resources over the portfolio content, tested in memory.
+1. MCP server with tools and resources over the portfolio content, tested in memory. Done 2026-12-11.
 2. Docker image, CI, deploy on the home server, link from the portfolio's `/assistant` page.
 3. Job-match agent with structured output and an eval suite in CI.
 4. OpenTelemetry traces with tokens and cost per request.
