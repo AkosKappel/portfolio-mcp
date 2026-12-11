@@ -33,8 +33,9 @@ checkout can change without touching it. It is stateless: no database, no volume
    ```
 
 4. Fill in `GROQ_API_KEY` and `GEMINI_API_KEY` in `.env` (free tiers, no payment method), and
-   the Logfire write token after `Authorization=` in `OTEL_EXPORTER_OTLP_HEADERS` (create a
-   free Logfire project in the EU region, then Settings, Write tokens).
+   a Logfire API key after `Authorization=` in `OTEL_EXPORTER_OTLP_HEADERS` (create a free
+   Logfire project in the EU region, then Settings, API keys, New API key with only Send
+   telemetry; the server and the weekly eval each get their own key).
 5. Deploy: `cd ~/deploy/portfolio-mcp && ./deploy.sh`. It sets `IMAGE_TAG`, so the
    placeholder in `.env` needs no edit.
 6. Check that `docker compose logs cloudflared` shows four `Registered tunnel connection`

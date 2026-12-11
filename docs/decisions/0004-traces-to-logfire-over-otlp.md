@@ -8,7 +8,7 @@ Each job match should leave a trace: the model requests with their tokens, the M
 
 ## Options
 
-- **Logfire free tier:** hosted by Pydantic, accepts standard OTLP with a write token, no RAM on the home server, a trace view made for Pydantic AI.
+- **Logfire free tier:** hosted by Pydantic, accepts standard OTLP with a project API key (Send telemetry) in the `Authorization` header, no RAM on the home server, a trace view made for Pydantic AI.
 - **Jaeger all-in-one on the home server:** no account, but 100 to 200 MB more RAM, and in-memory traces are lost on every restart.
 - **Logs only:** a log line per match, no traces.
 

@@ -29,7 +29,8 @@ jobs:
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           PYDANTIC_AI_NO_BANNER: "1"
-          # Traces of the eval runs, when the LOGFIRE_WRITE_TOKEN secret is set.
+          # Traces of the eval runs, when the LOGFIRE_WRITE_TOKEN secret is set: a Logfire project
+          # API key with Send telemetry only (the name predates Logfire's API keys).
           OTEL_EXPORTER_OTLP_ENDPOINT: ${{ secrets.LOGFIRE_WRITE_TOKEN && 'https://logfire-eu.pydantic.dev' || '' }}
           OTEL_EXPORTER_OTLP_HEADERS: Authorization=${{ secrets.LOGFIRE_WRITE_TOKEN }}
           OTEL_SERVICE_NAME: portfolio-mcp-eval
