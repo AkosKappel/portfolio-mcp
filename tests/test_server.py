@@ -143,3 +143,10 @@ async def test_resources(requests: list[str]) -> None:
         profile = await client.read_resource("portfolio://profile")
     assert page[0].text.startswith("# Core3")
     assert profile[0].text.startswith("# Ákos Kappel")
+
+
+async def test_health() -> None:
+    app = server.mcp.http_app()
+    async with httpx2.AsyncClient(transport=httpx2.ASGITransport(app), base_url=SITE) as client:
+        response = await client.get("/health")
+    assert response.text == "ok"

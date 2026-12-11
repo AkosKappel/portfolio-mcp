@@ -35,12 +35,12 @@ The server reads these over HTTP and keeps no copy in the repository, so the por
 
 ## Hosting
 
-On the home server, like the other self-hosted apps: `~/deploy/portfolio-mcp` with Docker Compose, the image from GHCR, nginx in front, a subdomain of `akoskappel.dev`. The agent endpoint gets a rate limit, because each request costs free-tier quota. Azure Container Apps with Terraform is an optional later step.
+On the home server, like the other self-hosted apps: `~/deploy/portfolio-mcp` with Docker Compose, the image from GHCR, nginx in front, a Cloudflare Tunnel and `mcp.akoskappel.dev`. nginx rate-limits each visitor. The agent endpoint gets a rate limit, because each request costs free-tier quota. Azure Container Apps with Terraform is an optional later step.
 
 ## Milestones
 
 1. MCP server with tools and resources over the portfolio content, tested in memory. Done 2026-12-11.
-2. Docker image, CI, deploy on the home server, link from the portfolio's `/assistant` page.
+2. Docker image, CI, deploy on the home server, link from the portfolio's `/assistant` page. 2026-12-11: image, CI and deploy files ready and checked locally; left: GitHub repo, go-live, the `/assistant` link.
 3. Job-match agent with structured output and an eval suite in CI.
 4. OpenTelemetry traces with tokens and cost per request.
 5. Portfolio: project page, Python MCP and agents in `skills.ts`.

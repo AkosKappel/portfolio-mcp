@@ -4,6 +4,8 @@ from typing import Annotated
 import httpx2
 from fastmcp import FastMCP
 from pydantic import Field
+from starlette.requests import Request
+from starlette.responses import PlainTextResponse
 
 from portfolio_mcp.content import SITE, Kind, Page, Portfolio, Section, profile_section
 
@@ -74,9 +76,20 @@ async def case_study_resource(slug: str) -> str:
     return await portfolio.page("case_study", slug)
 
 
+@mcp.custom_route("/health", methods=["GET"])
+async def health(_request: Request) -> PlainTextResponse:
+    return PlainTextResponse("ok")
+
+
 def main() -> None:
     mcp.run(
         transport="http",
         host=os.environ.get("HOST", "127.0.0.1"),
         port=int(os.environ.get("PORT", "8000")),
+        # No session state to keep, so clients carry on across restarts and deploys.
+        stateless_http=True,
+        # Guards a server bound to localhost against DNS rebinding. The public server needs
+        # no guard: it is read-only and open to everyone anyway.
+        host_origin_protection="auto",
+        show_banner=False,
     )

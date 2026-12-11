@@ -28,6 +28,10 @@ uv run pytest
 uv run ruff check && uv run ruff format --check
 ```
 
+## Deployment
+
+CI lints, tests, builds the image, runs a smoke test in the container, scans it with Trivy and publishes it to GHCR on `main`. It runs on the home server behind nginx and a Cloudflare Tunnel: [deploy/README.md](deploy/README.md).
+
 ## License
 
 [MIT](LICENSE)

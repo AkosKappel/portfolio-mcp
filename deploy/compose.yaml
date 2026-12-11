@@ -1,0 +1,62 @@
+# Production stack. Copied to a deploy folder outside the repository (see README.md), so
+# nothing here reads files from the development checkout.
+name: portfolio-mcp-prod
+
+services:
+  app:
+    image: ghcr.io/akoskappel/portfolio-mcp:${IMAGE_TAG:?set IMAGE_TAG in .env}
+    container_name: portfolio-mcp-prod-app
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    deploy:
+      resources:
+        limits:
+          memory: 192M
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    # No host port: nginx in front of it is the only way in.
+    networks:
+      - app-network
+
+  # In front of the app: access log for the traffic dashboard and CrowdSec, and a rate limit.
+  nginx:
+    image: nginx:1.31-alpine
+    container_name: portfolio-mcp-prod-nginx
+    restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    deploy:
+      resources:
+        limits:
+          memory: 64M
+    ports:
+      - "127.0.0.1:${APP_PORT:-8088}:80"
+    volumes:
+      # A folder, not a single file, so an updated config is seen after a reload.
+      - ./nginx:/etc/nginx/conf.d:ro
+      - ${ACCESS_LOG_DIR:?set ACCESS_LOG_DIR in .env}:/var/log/nginx/shared
+    # What the master process needs to bind :80, switch workers to the nginx user and
+    # create log files in the host folder (owned by the host user, hence DAC_OVERRIDE).
+    cap_drop: [ALL]
+    cap_add: [CHOWN, SETUID, SETGID, NET_BIND_SERVICE, DAC_OVERRIDE]
+    security_opt: [no-new-privileges:true]
+    networks:
+      - app-network
+    depends_on:
+      app:
+        condition: service_healthy
+
+networks:
+  app-network:

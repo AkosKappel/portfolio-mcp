@@ -1,0 +1,57 @@
+#!/usr/bin/env bash
+# Deploys a new portfolio-mcp image. Run in the deploy folder (~/deploy/portfolio-mcp):
+#   ./deploy.sh              the commit of the latest green CI run on main
+#   ./deploy.sh sha-1234567  a specific image tag (also how to roll back)
+# Steps: check the image exists, switch IMAGE_TAG, pull, start, wait for the health check,
+# run the smoke test against the public URL. Every deploy is appended to deploys.log.
+set -euo pipefail
+cd "$(dirname "$0")"
+
+repo=AkosKappel/portfolio-mcp
+image=ghcr.io/akoskappel/portfolio-mcp
+url=$(grep '^PUBLIC_URL=' .env | cut -d= -f2-)
+previous=$(grep '^IMAGE_TAG=' .env | cut -d= -f2-)
+
+if [[ $# -ge 1 ]]; then
+  tag=$1
+else
+  sha=$(gh run list -R "$repo" --workflow ci.yml --branch main --status success \
+    --limit 1 --json headSha --jq '.[0].headSha')
+  [[ -n "$sha" ]] || { echo "No green CI run on main found" >&2; exit 1; }
+  tag="sha-${sha:0:7}"
+fi
+
+if [[ "$tag" == "$previous" ]]; then
+  echo "Already running $tag"
+  exit 0
+fi
+docker manifest inspect "$image:$tag" >/dev/null ||
+  { echo "Image $image:$tag not found on GHCR" >&2; exit 1; }
+
+echo "Deploying $tag (running: $previous)"
+sed -i "s/^IMAGE_TAG=.*/IMAGE_TAG=$tag/" .env
+docker compose pull -q app
+docker compose up -d
+
+echo -n "Waiting for the app to be healthy"
+state=starting
+for _ in $(seq 1 30); do
+  state=$(docker inspect -f '{{.State.Health.Status}}' portfolio-mcp-prod-app 2>/dev/null || true)
+  [[ "$state" == "healthy" ]] && break
+  echo -n .
+  sleep 2
+done
+echo " $state"
+
+result=failed
+if [[ "$state" == "healthy" ]] && ./smoke.sh "$url"; then
+  result=ok
+fi
+echo "$(date -Iseconds) $previous -> $tag $result" >>deploys.log
+
+if [[ "$result" != ok ]]; then
+  echo "Deploy of $tag failed. Logs: docker compose logs app nginx" >&2
+  echo "Back to the previous version: ./deploy.sh $previous" >&2
+  exit 1
+fi
+echo "Deployed $tag"
