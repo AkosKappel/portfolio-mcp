@@ -16,11 +16,14 @@ RUN --mount=type=cache,target=/root/.cache/uv \
     uv sync --locked --no-dev --no-editable
 
 FROM python:3.14-slim AS runtime
-# Security patches newer than the base image.
+# Security patches newer than the base image. The app runs from the venv, so the base
+# image's pip and ensurepip are removed: unused, and only a source of scanner findings.
 RUN apt-get update \
     && apt-get upgrade -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/* \
-    && useradd --system --no-create-home app
+    && useradd --system --no-create-home app \
+    && rm -rf /usr/local/bin/pip* /usr/local/lib/python3.14/site-packages/pip* \
+        /usr/local/lib/python3.14/ensurepip
 # The project is installed into the virtual environment, so no source is copied.
 COPY --from=build /app/.venv /app/.venv
 ENV PATH=/app/.venv/bin:$PATH \
