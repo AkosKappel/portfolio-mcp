@@ -8,6 +8,7 @@ from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
 from pydantic_ai.exceptions import AgentRunError, FallbackExceptionGroup
 
+from portfolio_mcp import telemetry
 from portfolio_mcp.agent import JobMatch, match_job
 from portfolio_mcp.server import mcp
 
@@ -31,10 +32,23 @@ class MatchRequest(BaseModel):
 async def match(request: MatchRequest) -> JobMatch:
     """Which requirements of a job the portfolio shows, each with the pages that show it."""
     try:
-        return await match_job(request.job_description)
+        result = await match_job(request.job_description)
     except (AgentRunError, FallbackExceptionGroup) as error:
-        logger.warning("Job match failed: %r", error)
+        # Type and status only: provider error bodies can name the account.
+        logger.warning(
+            "Job match failed: %s %s", type(error).__name__, getattr(error, "status_code", "")
+        )
         raise HTTPException(503, "No model is available right now. Try again later.") from error
+    usage = result.usage
+    logger.info(
+        "Job match: model=%s requests=%d tokens=%d/%d cost_usd=%s",
+        result.model,
+        usage.requests,
+        usage.input_tokens,
+        usage.output_tokens,
+        usage.cost_usd,
+    )
+    return result
 
 
 # Last, so the routes above take precedence: /mcp and /health come from the MCP app.
@@ -42,6 +56,8 @@ app.mount("/", mcp_app)
 
 
 def main() -> None:
+    logging.basicConfig(level=logging.INFO, format="%(levelname)s:     %(name)s %(message)s")
+    telemetry.setup()
     uvicorn.run(
         app,
         host=os.environ.get("HOST", "127.0.0.1"),

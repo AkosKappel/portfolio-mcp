@@ -17,10 +17,10 @@ import sys
 import time
 from pathlib import Path
 
-from portfolio_mcp.agent import JobMatch, match_job
+from portfolio_mcp import telemetry
+from portfolio_mcp.agent import DROPPED_NOTE, JobMatch, match_job
 
 CASES = Path(__file__).with_name("cases.json")
-DROPPED_NOTE = "No portfolio page shows it."
 
 
 def found(term: str | list[str], texts: list[str]) -> bool:
@@ -77,6 +77,10 @@ async def run(
     return rows
 
 
+def price(cost: float | None) -> str:
+    return f"${cost:.4f}" if cost is not None else "unknown"
+
+
 def report(rows: list, model: str | None) -> str:
     passed = sum(1 for _, _, failures, _ in rows if not failures)
     lines = [
@@ -84,9 +88,9 @@ def report(rows: list, model: str | None) -> str:
         "",
         f"{passed} of {len(rows)} cases passed.",
         "",
-        "| Case | Result | Model | Requests | Tokens in / out | Seconds | Dropped claims "
-        "| Failed checks |",
-        "| --- | --- | --- | --- | --- | --- | --- | --- |",
+        "| Case | Result | Model | Requests | Tokens in / out | Cost (list price) | Seconds "
+        "| Dropped claims | Failed checks |",
+        "| --- | --- | --- | --- | --- | --- | --- | --- | --- |",
     ]
     for case, result, failures, seconds in rows:
         if result:
@@ -94,10 +98,11 @@ def report(rows: list, model: str | None) -> str:
             dropped = sum(1 for gap in result.missing if gap.note == DROPPED_NOTE)
             stats = (
                 f"{result.model} | {usage.requests} | "
-                f"{usage.input_tokens:,} / {usage.output_tokens:,} | {seconds:.0f} | {dropped}"
+                f"{usage.input_tokens:,} / {usage.output_tokens:,} | {price(usage.cost_usd)} | "
+                f"{seconds:.0f} | {dropped}"
             )
         else:
-            stats = f"- | - | - | {seconds:.0f} | -"
+            stats = f"- | - | - | - | {seconds:.0f} | -"
         verdict = "pass" if not failures else "fail"
         lines.append(f"| {case['id']} | {verdict} | {stats} | {'; '.join(failures)} |")
     return "\n".join(lines) + "\n"
@@ -110,6 +115,7 @@ def main() -> None:
     parser.add_argument("--min-pass-rate", type=float, default=0.0)
     parser.add_argument("--pause", type=float, default=30, help="seconds between cases")
     args = parser.parse_args()
+    telemetry.setup()
 
     cases = json.loads(CASES.read_text())
     if args.case:

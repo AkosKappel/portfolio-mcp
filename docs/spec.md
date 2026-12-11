@@ -42,5 +42,5 @@ On the home server, like the other self-hosted apps: `~/deploy/portfolio-mcp` wi
 1. MCP server with tools and resources over the portfolio content, tested in memory. Done 2026-12-11.
 2. Docker image, CI, deploy on the home server, link from the portfolio's `/assistant` page. 2026-12-11: image, CI and deploy files ready and checked locally; left: GitHub repo, go-live, the `/assistant` link.
 3. Job-match agent with structured output and an eval suite in CI. Done 2026-12-11: 9 of 9 eval cases with the default chain ([0003](decisions/0003-model-order.md)).
-4. OpenTelemetry traces with tokens and cost per request.
+4. OpenTelemetry traces with tokens and cost per request. Done 2026-12-11 ([0004](decisions/0004-traces-to-logfire-over-otlp.md)); the Logfire token is set at go-live.
 5. Portfolio: project page, Python MCP and agents in `skills.ts`.

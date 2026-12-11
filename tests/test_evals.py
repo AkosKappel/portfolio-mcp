@@ -18,7 +18,7 @@ def result(matched: list[str], missing: list[str], summary: str = "Fits well.") 
         matched=[Match(skill=s, evidence="", urls=[]) for s in matched],
         missing=[Gap(skill=s, note="") for s in missing],
         model="test",
-        usage=Usage(requests=1, input_tokens=1, output_tokens=1),
+        usage=Usage(requests=1, input_tokens=1, output_tokens=1, cost_usd=None),
     )
 
 
