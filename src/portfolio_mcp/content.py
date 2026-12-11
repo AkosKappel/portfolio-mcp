@@ -126,6 +126,11 @@ class Portfolio:
             raise ValueError(f"Unknown {kind} {slug!r}. Known: {', '.join(sorted(known))}")
         return await self._fetch(f"/{KINDS[kind][1]}/{slug}.md")
 
+    async def urls(self) -> set[str]:
+        """Every page URL the tools link to: the full pages and the profile's section pages."""
+        sections = split_sections(await self.profile())
+        return {page.url for page in await self.pages()} | {section.url for section in sections}
+
     async def search(self, query: str, limit: int) -> list[Section]:
         pages = await self.pages()
         profile, *texts = await asyncio.gather(

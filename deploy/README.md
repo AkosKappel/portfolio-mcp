@@ -32,9 +32,10 @@ checkout can change without touching it. It is stateless: no database, no volume
    (umask 077; printf 'TUNNEL_TOKEN=%s\n' "$(cloudflared tunnel token portfolio-mcp)" > ~/deploy/portfolio-mcp/cloudflared/tunnel.env)
    ```
 
-4. Deploy: `cd ~/deploy/portfolio-mcp && ./deploy.sh`. It sets `IMAGE_TAG`, so the
+4. Fill in `GROQ_API_KEY` and `GEMINI_API_KEY` in `.env` (free tiers, no payment method).
+5. Deploy: `cd ~/deploy/portfolio-mcp && ./deploy.sh`. It sets `IMAGE_TAG`, so the
    placeholder in `.env` needs no edit.
-5. Check that `docker compose logs cloudflared` shows four `Registered tunnel connection`
+6. Check that `docker compose logs cloudflared` shows four `Registered tunnel connection`
    lines and that `https://mcp.akoskappel.dev/health` answers `ok` from a phone on mobile data.
 
 ## Deploy a new version

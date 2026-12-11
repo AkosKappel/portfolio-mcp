@@ -1,0 +1,90 @@
+import json
+
+import httpx2
+import pytest
+from pydantic_ai import ModelMessage, ModelResponse, ToolCallPart, ToolReturnPart
+from pydantic_ai.exceptions import ModelHTTPError
+from pydantic_ai.models.function import AgentInfo, FunctionModel
+
+from portfolio_mcp import agent
+from portfolio_mcp.agent import Assessment, Gap, Match, match_job, resolve
+from portfolio_mcp.app import app
+
+pytestmark = pytest.mark.anyio
+
+SKILLS = "https://akoskappel.dev/skills"
+SKYSENSE = "https://akoskappel.dev/projects/skysense"
+
+ASSESSMENT = {
+    "summary": "A good fit for the backend part.",
+    "matched": [
+        {
+            "skill": "FastAPI",
+            "evidence": "Listed among his backend skills.",
+            "urls": [SKILLS + "/", "https://akoskappel.dev/made-up"],
+        },
+        {"skill": "Rust", "evidence": "Surely knows it.", "urls": ["https://example.com"]},
+    ],
+    "missing": [{"skill": "Kafka", "note": ""}],
+}
+
+
+def search_then_answer(messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
+    """Searches the portfolio first, then answers once the tool result is in."""
+    returns = [p for m in messages for p in m.parts if isinstance(p, ToolReturnPart)]
+    if not returns:
+        return ModelResponse(parts=[ToolCallPart("search", {"query": "FastAPI"})])
+    assert "Comfortable: Python, FastAPI" in str(returns[0].content)
+    return ModelResponse(parts=[ToolCallPart(info.output_tools[0].name, json.dumps(ASSESSMENT))])
+
+
+def test_resolve_keeps_only_portfolio_urls() -> None:
+    assessment = Assessment(
+        summary="",
+        matched=[
+            Match(skill="TypeScript", evidence="", urls=[SKYSENSE + ".md", SKYSENSE + "#about"]),
+            Match(skill="Rust", evidence="", urls=["https://akoskappel.dev/projects/nope"]),
+        ],
+        missing=[Gap(skill="Kafka", note="")],
+    )
+    resolved = resolve(assessment, {SKYSENSE, SKILLS})
+    assert resolved.matched == [Match(skill="TypeScript", evidence="", urls=[SKYSENSE])]
+    assert resolved.missing == [
+        Gap(skill="Kafka", note=""),
+        Gap(skill="Rust", note="No portfolio page shows it."),
+    ]
+
+
+async def test_match_job_uses_the_mcp_tools(requests: list[str]) -> None:
+    result = await match_job("A backend role with FastAPI.", FunctionModel(search_then_answer))
+    assert [(m.skill, m.urls) for m in result.matched] == [("FastAPI", [SKILLS])]
+    assert [gap.skill for gap in result.missing] == ["Kafka", "Rust"]
+    assert result.model == "function:search_then_answer:"
+
+
+async def post_match(job_description: str) -> httpx2.Response:
+    transport = httpx2.ASGITransport(app)
+    async with httpx2.AsyncClient(transport=transport, base_url="http://test") as client:
+        return await client.post("/match", json={"job_description": job_description})
+
+
+async def test_match_endpoint(requests: list[str], monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(agent, "default_model", lambda: FunctionModel(search_then_answer))
+    response = await post_match("We are hiring a backend engineer. " * 5)
+    assert response.status_code == 200
+    assert response.json()["matched"][0]["urls"] == [SKILLS]
+
+
+async def test_match_endpoint_rejects_short_input() -> None:
+    assert (await post_match("Python dev")).status_code == 422
+
+
+async def test_match_endpoint_when_models_fail(
+    requests: list[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def rate_limited(messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
+        raise ModelHTTPError(status_code=429, model_name="test")
+
+    monkeypatch.setattr(agent, "default_model", lambda: FunctionModel(rate_limited))
+    response = await post_match("We are hiring a backend engineer. " * 5)
+    assert response.status_code == 503

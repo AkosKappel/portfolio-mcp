@@ -17,7 +17,12 @@ services:
     deploy:
       resources:
         limits:
-          memory: 192M
+          memory: 256M
+    environment:
+      # Free tiers of the job-match models (no payment method on either account).
+      GROQ_API_KEY: ${GROQ_API_KEY:?set GROQ_API_KEY in .env}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:?set GEMINI_API_KEY in .env}
+      MATCH_MODELS: ${MATCH_MODELS:-}
     logging:
       driver: json-file
       options:

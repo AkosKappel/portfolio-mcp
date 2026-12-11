@@ -4,6 +4,10 @@ An MCP server that lets an AI assistant answer questions about [Ákos Kappel](ht
 
 Status: in development. Design and milestones are in [docs/spec.md](docs/spec.md).
 
+## Job match
+
+`POST /match` with `{"job_description": "..."}` returns which requirements of the job the portfolio shows, each with a sentence of evidence and the pages that show it, and which it does not. An agent ([Pydantic AI](https://ai.pydantic.dev)) reads the portfolio through the MCP tools below, on free model tiers with fallback. Every cited URL is checked in code: a claim without a real portfolio page behind it is moved to missing. Eval cases, including prompt-injection attempts, run weekly in CI ([evals/](evals/cases.json)).
+
 ## Tools and resources
 
 | Name | What it returns |
@@ -23,7 +27,9 @@ Requires [uv](https://docs.astral.sh/uv/).
 
 ```bash
 uv sync
-uv run portfolio-mcp   # http://127.0.0.1:8000/mcp
+cp .env.example .env   # free-tier keys for the job match
+uv run --env-file .env portfolio-mcp   # http://127.0.0.1:8000/mcp and /match
+uv run --env-file .env evals/run.py
 uv run pytest
 uv run ruff check && uv run ruff format --check
 ```

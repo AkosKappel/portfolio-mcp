@@ -29,7 +29,7 @@ The server reads these over HTTP and keeps no copy in the repository, so the por
 | --- | --- |
 | Language | Python 3.14, uv, ruff, pytest |
 | MCP server | FastMCP, Streamable HTTP |
-| Agent service | FastAPI |
+| Agent service | FastAPI, one app with the MCP server ([0001](decisions/0001-one-service-for-mcp-and-agent.md)) |
 | LLM layer | Pydantic AI: structured output, MCP client, OpenTelemetry built in |
 | LLM provider | Free tiers with fallback (Gemini via Google AI Studio, Groq, OpenRouter). No payment method on any account |
 
@@ -41,6 +41,6 @@ On the home server, like the other self-hosted apps: `~/deploy/portfolio-mcp` wi
 
 1. MCP server with tools and resources over the portfolio content, tested in memory. Done 2026-12-11.
 2. Docker image, CI, deploy on the home server, link from the portfolio's `/assistant` page. 2026-12-11: image, CI and deploy files ready and checked locally; left: GitHub repo, go-live, the `/assistant` link.
-3. Job-match agent with structured output and an eval suite in CI.
+3. Job-match agent with structured output and an eval suite in CI. 2026-12-11: built and unit-tested; left: the first eval run against real models, which sets the model order and the gate.
 4. OpenTelemetry traces with tokens and cost per request.
 5. Portfolio: project page, Python MCP and agents in `skills.ts`.
