@@ -43,9 +43,16 @@ for _ in $(seq 1 30); do
 done
 echo " $state"
 
+# A connector that just started needs a few seconds to register (Cloudflare answers 530).
 result=failed
-if [[ "$state" == "healthy" ]] && ./smoke.sh "$url"; then
-  result=ok
+if [[ "$state" == "healthy" ]]; then
+  for _ in $(seq 1 6); do
+    if ./smoke.sh "$url"; then
+      result=ok
+      break
+    fi
+    sleep 5
+  done
 fi
 echo "$(date -Iseconds) $previous -> $tag $result" >>deploys.log
 
