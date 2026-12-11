@@ -57,16 +57,21 @@ def check(case: dict, result: JobMatch) -> list[str]:
 
 
 async def run(
-    cases: list[dict], model: str | None
+    cases: list[dict], model: str | None, pause: float
 ) -> list[tuple[dict, JobMatch | None, list, float]]:
     rows = []
-    for case in cases:
+    for index, case in enumerate(cases):
+        if index:
+            # Free tiers allow only a few requests a minute, and one case makes several.
+            await asyncio.sleep(pause)
         start = time.monotonic()
         try:
             result = await match_job(case["job"], model)
             failures = check(case, result)
         except Exception as error:  # a failed run is a failed case, not the end of the eval
-            result, failures = None, [f"error: {error!r}"[:200]]
+            # Type and status only: provider error bodies can name the account.
+            status = getattr(error, "status_code", "")
+            result, failures = None, [f"error: {type(error).__name__} {status}".strip()]
         rows.append((case, result, failures, time.monotonic() - start))
         print(f"{case['id']}: {'pass' if not failures else 'FAIL'}", file=sys.stderr)
     return rows
@@ -103,12 +108,13 @@ def main() -> None:
     parser.add_argument("--model", help="a Pydantic AI model name instead of the default chain")
     parser.add_argument("--case", action="append", help="run only this case (repeatable)")
     parser.add_argument("--min-pass-rate", type=float, default=0.0)
+    parser.add_argument("--pause", type=float, default=30, help="seconds between cases")
     args = parser.parse_args()
 
     cases = json.loads(CASES.read_text())
     if args.case:
         cases = [case for case in cases if case["id"] in args.case]
-    rows = asyncio.run(run(cases, args.model))
+    rows = asyncio.run(run(cases, args.model, args.pause))
     text = report(rows, args.model)
     print(text)
     if summary := os.environ.get("GITHUB_STEP_SUMMARY"):

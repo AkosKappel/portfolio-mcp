@@ -31,7 +31,7 @@ uv only (`uv.lock`). Commands that call a model need `--env-file .env` (copy `.e
 | `src/portfolio_mcp/server.py` | MCP tools and resources, thin wrappers over `content.py` |
 | `src/portfolio_mcp/agent.py` | Job-match agent: prompt, output model, model chain, citation filter |
 | `src/portfolio_mcp/app.py` | FastAPI app: `/match`, with the MCP app mounted for `/mcp` and `/health` |
-| `evals/` | Eval cases (`cases.json`) and runner; CI runs it weekly ([0002](docs/decisions/0002-evals-weekly-in-ci.md)) |
+| `evals/` | Eval cases (`cases.json`), runner, and dated reports of local runs in `results/`; CI runs it weekly ([0002](docs/decisions/0002-evals-weekly-in-ci.md)) |
 | `Dockerfile` | Image published to `ghcr.io/akoskappel/portfolio-mcp` by CI on `main` |
 | `deploy/` | Production files for `~/deploy/portfolio-mcp`, see [deploy/README.md](deploy/README.md) |
 | `tests/` | Tests against a mocked site (`httpx2.MockTransport`) and the search ranking |
@@ -43,6 +43,6 @@ uv only (`uv.lock`). Commands that call a model need `--env-file .env` (copy `.e
 - **Only listed pages are fetched.** A slug must appear in `llms.txt` before it is requested, so tool input never builds an arbitrary URL.
 - **Machine load.** Build the image locally at most once, as a check, and remove it afterwards. CI builds and scans it.
 - **No LLM in the MCP server.** Only the agent calls a model, and only through the MCP tools.
-- **Evaluation decides.** A prompt or model change is kept when the eval supports it. Run it before merging such a change, and note the numbers in the commit.
+- **Evaluation decides.** A prompt or model change is kept when the eval supports it. Run it before merging such a change, save the report as `evals/results/<date>-<model>.md` and commit it with the change.
 - **Citations are checked in code.** A matched skill keeps only URLs of real portfolio pages; with none left it moves to missing. Never relax this to make an eval pass.
 - **Secrets.** API keys live in `.env` (ignored). `.env.example` lists the names only.

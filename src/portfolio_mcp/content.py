@@ -119,12 +119,14 @@ class Portfolio:
     async def pages(self) -> list[Page]:
         return parse_pages(await self._fetch("/llms.txt"))
 
-    async def page(self, kind: Kind, slug: str) -> str:
+    async def page(self, slug: str, kind: Kind | None = None) -> str:
         # Only slugs listed in llms.txt are fetched, so callers cannot reach other paths.
-        known = {page.slug for page in await self.pages() if page.kind == kind}
-        if slug not in known:
-            raise ValueError(f"Unknown {kind} {slug!r}. Known: {', '.join(sorted(known))}")
-        return await self._fetch(f"/{KINDS[kind][1]}/{slug}.md")
+        pages = [page for page in await self.pages() if kind in (None, page.kind)]
+        match = next((page for page in pages if page.slug == slug), None)
+        if match is None:
+            known = ", ".join(sorted(page.slug for page in pages))
+            raise ValueError(f"Unknown page {slug!r}. Known: {known}")
+        return await self._fetch(f"/{KINDS[match.kind][1]}/{slug}.md")
 
     async def urls(self) -> set[str]:
         """Every page URL the tools link to: the full pages and the profile's section pages."""
@@ -134,7 +136,7 @@ class Portfolio:
     async def search(self, query: str, limit: int) -> list[Section]:
         pages = await self.pages()
         profile, *texts = await asyncio.gather(
-            self.profile(), *(self.page(page.kind, page.slug) for page in pages)
+            self.profile(), *(self.page(page.slug, page.kind) for page in pages)
         )
         # Profile entries such as "### SkySense (2026, personal)" link to their own page.
         urls = {page.title: page.url for page in pages}

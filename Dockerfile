@@ -25,6 +25,7 @@ RUN apt-get update \
 COPY --from=build /app/.venv /app/.venv
 ENV PATH=/app/.venv/bin:$PATH \
     PYTHONUNBUFFERED=1 \
+    PYDANTIC_AI_NO_BANNER=1 \
     HOST=0.0.0.0 \
     PORT=8000
 USER app

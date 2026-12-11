@@ -2,11 +2,12 @@ from typing import Annotated
 
 import httpx2
 from fastmcp import FastMCP
+from fastmcp.exceptions import ToolError
 from pydantic import Field
 from starlette.requests import Request
 from starlette.responses import PlainTextResponse
 
-from portfolio_mcp.content import SITE, Kind, Page, Portfolio, Section, profile_section
+from portfolio_mcp.content import SITE, Page, Portfolio, Section, profile_section
 
 portfolio = Portfolio(httpx2.AsyncClient(base_url=SITE, timeout=10, follow_redirects=True))
 
@@ -41,10 +42,14 @@ async def list_pages() -> list[Page]:
 
 
 @mcp.tool(annotations=READ_ONLY)
-async def get_page(kind: Kind, slug: str) -> str:
+async def get_page(slug: str) -> str:
     """The full Markdown page of a project or work case study: stack, features, technical
     details and links. Slugs come from list_pages."""
-    return await portfolio.page(kind, slug)
+    try:
+        return await portfolio.page(slug)
+    except ValueError as error:
+        # A wrong slug is the caller's mistake: answer with the known slugs, log no traceback.
+        raise ToolError(str(error)) from error
 
 
 @mcp.tool(annotations=READ_ONLY)
@@ -66,13 +71,13 @@ async def profile_resource() -> str:
 @mcp.resource("portfolio://projects/{slug}", mime_type="text/markdown")
 async def project_resource(slug: str) -> str:
     """The full page of one project."""
-    return await portfolio.page("project", slug)
+    return await portfolio.page(slug, "project")
 
 
 @mcp.resource("portfolio://experience/{slug}", mime_type="text/markdown")
 async def case_study_resource(slug: str) -> str:
     """The full page of one work case study."""
-    return await portfolio.page("case_study", slug)
+    return await portfolio.page(slug, "case_study")
 
 
 @mcp.custom_route("/health", methods=["GET"])

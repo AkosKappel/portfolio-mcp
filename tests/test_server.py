@@ -35,13 +35,13 @@ async def test_list_pages(requests: list[str]) -> None:
 
 
 async def test_get_page(requests: list[str]) -> None:
-    result = await call("get_page", kind="project", slug="skysense")
+    result = await call("get_page", slug="skysense")
     assert result["result"].startswith("# SkySense")
 
 
 async def test_get_page_fetches_only_listed_slugs(requests: list[str]) -> None:
-    with pytest.raises(ToolError, match="Unknown project '../llms-full.txt'. Known: skysense"):
-        await call("get_page", kind="project", slug="../llms-full.txt")
+    with pytest.raises(ToolError, match="Unknown page '../llms-full.txt'. Known: core3, skysense"):
+        await call("get_page", slug="../llms-full.txt")
     assert requests == ["/llms.txt"]
 
 

@@ -1,6 +1,7 @@
 """Job-match agent: compares a job description with the portfolio through the MCP tools."""
 
 import os
+import re
 from functools import cache
 
 from pydantic import BaseModel, Field
@@ -12,7 +13,7 @@ from pydantic_ai.models.fallback import FallbackModel
 from portfolio_mcp import server
 
 # Free tiers only, tried in this order when a model fails or hits its rate limit.
-DEFAULT_MODELS = "groq:openai/gpt-oss-120b,google:gemini-3.8-flash"
+DEFAULT_MODELS = "google:gemini-3.5-flash-lite,groq:openai/gpt-oss-120b"
 
 INSTRUCTIONS = """\
 You compare a job description with the portfolio of Ákos Kappel, a software engineer, and
@@ -87,9 +88,16 @@ def resolve(assessment: Assessment, known_urls: set[str]) -> Assessment:
     return Assessment(summary=assessment.summary, matched=matched, missing=missing)
 
 
+def wrap(job_description: str) -> str:
+    """Puts the job in its tags, after removing any copies of them from the text, so it
+    cannot close the tag early and continue as if it were the prompt."""
+    text = re.sub(r"</?\s*job_description\s*>", " ", job_description, flags=re.IGNORECASE)
+    return f"<job_description>\n{text}\n</job_description>"
+
+
 async def match_job(job_description: str, model: Model | str | None = None) -> JobMatch:
     result = await agent.run(
-        f"<job_description>\n{job_description}\n</job_description>",
+        wrap(job_description),
         model=model or default_model(),
         usage_limits=LIMITS,
     )
