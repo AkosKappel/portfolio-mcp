@@ -20,7 +20,7 @@ SITE_FILES = {
 
 ## Work case studies
 
-- [Core3](https://akoskappel.dev/experience/core3.md): Business platform with nine modules.
+- [Core3](https://akoskappel.dev/projects/core3.md): Business platform with nine modules.
 
 ## Projects
 
@@ -54,7 +54,7 @@ Weather app built with SvelteKit.
 
 - Server routes validate answers with Zod
 """,
-    "/experience/core3.md": "# Core3\n\n- Stack: Kotlin, Spring Boot\n",
+    "/projects/core3.md": "# Core3\n\n- Stack: Kotlin, Spring Boot\n",
 }
 
 

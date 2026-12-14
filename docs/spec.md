@@ -18,8 +18,7 @@ The portfolio site publishes everything the server needs as plain text:
 | --- | --- |
 | `https://akoskappel.dev/llms.txt` | Index of pages |
 | `https://akoskappel.dev/llms-full.txt` | All content in one file |
-| `https://akoskappel.dev/projects/<slug>.md` | One project page |
-| `https://akoskappel.dev/experience/<id>.md` | One job |
+| `https://akoskappel.dev/projects/<slug>.md` | One project or work case study page, fetched at the URL `llms.txt` links to |
 
 The server reads these over HTTP and keeps no copy in the repository, so the portfolio stays the single source.
 

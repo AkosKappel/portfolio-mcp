@@ -5,6 +5,7 @@ import re
 import time
 from dataclasses import dataclass, replace
 from typing import Literal
+from urllib.parse import urlsplit
 
 import httpx2
 
@@ -12,11 +13,8 @@ SITE = "https://akoskappel.dev"
 CACHE_SECONDS = 3600
 
 Kind = Literal["project", "case_study"]
-# For each page kind: its heading in llms.txt and the path its pages live under.
-KINDS: dict[str, tuple[str, str]] = {
-    "project": ("Projects", "projects"),
-    "case_study": ("Work case studies", "experience"),
-}
+# For each page kind: its heading in llms.txt.
+KINDS: dict[str, str] = {"project": "Projects", "case_study": "Work case studies"}
 PAGE_LINK = re.compile(
     r"^- \[(?P<title>[^\]]+)\]\((?P<url>\S+)/(?P<slug>[\w-]+)\.md\): (?P<summary>.+)$"
 )
@@ -41,7 +39,7 @@ class Section:
 
 def parse_pages(llms_txt: str) -> list[Page]:
     """Projects and work case studies listed in llms.txt."""
-    headings = {heading: kind for kind, (heading, _) in KINDS.items()}
+    headings = {heading: kind for kind, heading in KINDS.items()}
     pages = []
     for block in re.split(r"\n(?=## )", llms_txt):
         heading, _, body = block.partition("\n")
@@ -126,7 +124,8 @@ class Portfolio:
         if match is None:
             known = ", ".join(sorted(page.slug for page in pages))
             raise ValueError(f"Unknown page {slug!r}. Known: {known}")
-        return await self._fetch(f"/{KINDS[match.kind][1]}/{slug}.md")
+        # The path llms.txt links to, since a page's kind does not fix where it lives.
+        return await self._fetch(f"{urlsplit(match.url).path}.md")
 
     async def urls(self) -> set[str]:
         """Every page URL the tools link to: the full pages and the profile's section pages."""

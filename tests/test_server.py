@@ -22,7 +22,7 @@ async def test_list_pages(requests: list[str]) -> None:
             "slug": "core3",
             "title": "Core3",
             "summary": "Business platform with nine modules.",
-            "url": "https://akoskappel.dev/experience/core3",
+            "url": "https://akoskappel.dev/projects/core3",
         },
         {
             "kind": "project",
