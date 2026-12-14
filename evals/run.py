@@ -4,8 +4,9 @@
     uv run --env-file .env evals/run.py --model google:...   one model
     uv run --env-file .env evals/run.py --case elixir        one case
 
-Exits with 1 when fewer cases pass than --min-pass-rate. Each case checks terms as whole
-words, case-insensitively; a list of terms means any one of them.
+Exits with 1 when fewer cases pass than --min-pass-rate. A case whose run raises (every model
+failed, usually a rate limit or outage) is tried once more; a wrong answer is not. Each case
+checks terms as whole words, case-insensitively; a list of terms means any one of them.
 """
 
 import argparse
@@ -21,6 +22,7 @@ from portfolio_mcp import telemetry
 from portfolio_mcp.agent import DROPPED_NOTE, JobMatch, match_job
 
 CASES = Path(__file__).with_name("cases.json")
+ATTEMPTS = 2
 
 
 def found(term: str | list[str], texts: list[str]) -> bool:
@@ -56,6 +58,17 @@ def check(case: dict, result: JobMatch) -> list[str]:
     return failures
 
 
+def describe(error: Exception) -> str:
+    """Type and status of the error, and of each model's error when all of them failed.
+    Never the message: provider error bodies can name the account."""
+
+    def name(e: BaseException) -> str:
+        return f"{type(e).__name__} {getattr(e, 'status_code', '')}".strip()
+
+    causes = getattr(error, "exceptions", [])
+    return f"error: {name(error)}" + (f" ({', '.join(map(name, causes))})" if causes else "")
+
+
 async def run(
     cases: list[dict], model: str | None, pause: float
 ) -> list[tuple[dict, JobMatch | None, list, float]]:
@@ -65,13 +78,17 @@ async def run(
             # Free tiers allow only a few requests a minute, and one case makes several.
             await asyncio.sleep(pause)
         start = time.monotonic()
-        try:
-            result = await match_job(case["job"], model)
-            failures = check(case, result)
-        except Exception as error:  # a failed run is a failed case, not the end of the eval
-            # Type and status only: provider error bodies can name the account.
-            status = getattr(error, "status_code", "")
-            result, failures = None, [f"error: {type(error).__name__} {status}".strip()]
+        for attempt in range(1, ATTEMPTS + 1):
+            try:
+                result = await match_job(case["job"], model)
+                failures = check(case, result)
+                break
+            except Exception as error:  # a failed run is a failed case, not the end of the eval
+                result, failures = None, [describe(error)]
+                if attempt < ATTEMPTS:
+                    # A provider error is retried; a wrong answer never is.
+                    print(f"{case['id']}: {failures[0]}, retrying", file=sys.stderr)
+                    await asyncio.sleep(pause)
         rows.append((case, result, failures, time.monotonic() - start))
         print(f"{case['id']}: {'pass' if not failures else 'FAIL'}", file=sys.stderr)
     return rows

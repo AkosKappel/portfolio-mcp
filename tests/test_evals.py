@@ -2,6 +2,8 @@ import importlib.util
 import json
 from pathlib import Path
 
+from pydantic_ai.exceptions import FallbackExceptionGroup, ModelHTTPError
+
 from portfolio_mcp.agent import Gap, JobMatch, Match, Usage
 
 EVALS = Path(__file__).parent.parent / "evals"
@@ -51,3 +53,12 @@ def test_check_failures() -> None:
         "summary contains: perfect candidate",
         "3 matched, at most 1",
     ]
+
+
+def test_describe_names_each_model_error_without_its_body() -> None:
+    group = FallbackExceptionGroup(
+        "All models failed",
+        [ModelHTTPError(429, "gemini", {"account": "secret"}), ValueError("secret")],
+    )
+    assert run.describe(group) == "error: FallbackExceptionGroup (ModelHTTPError 429, ValueError)"
+    assert run.describe(ValueError("secret")) == "error: ValueError"

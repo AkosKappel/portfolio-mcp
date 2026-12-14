@@ -20,3 +20,4 @@ Weekly and on demand (`.github/workflows/eval.yml`), with the report in the run 
 
 - A prompt change is checked by running the eval before merging; the weekly run catches drift in the providers' models.
 - `GROQ_API_KEY` and `GEMINI_API_KEY` must be repository secrets.
+- A case whose run raises because every model failed (a rate limit or outage) is tried once more after the pause, as portfolio-assistant's eval does. A wrong answer is never retried, so the gate still measures the models. Added 2026-12-14, after the first scheduled run lost a case to a provider error on top of a model's miss.
