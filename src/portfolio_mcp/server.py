@@ -20,7 +20,13 @@ mcp = FastMCP(
         "then read full pages with get_page. Link the page URLs you used."
     ),
 )
-READ_ONLY = {"readOnlyHint": True, "idempotentHint": True}
+# Closed world: the tools read one fixed site, never an address the caller picks.
+READ_ONLY = {
+    "readOnlyHint": True,
+    "destructiveHint": False,
+    "idempotentHint": True,
+    "openWorldHint": False,
+}
 
 
 @mcp.tool(annotations=READ_ONLY)
