@@ -1,8 +1,10 @@
 """One service: the MCP server at /mcp and the job-match agent at /match."""
 
+import asyncio
 import logging
 import os
 
+import httpx2
 import uvicorn
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
@@ -13,6 +15,9 @@ from portfolio_mcp.agent import JobMatch, match_job
 from portfolio_mcp.server import mcp
 
 logger = logging.getLogger(__name__)
+
+# Under the 120 s nginx waits, so a stuck run ends with an answer instead of going on unseen.
+MATCH_SECONDS = 110
 
 # No session state to keep, so MCP clients carry on across restarts and deploys.
 mcp_app = mcp.http_app(path="/mcp", stateless_http=True)
@@ -28,17 +33,23 @@ class MatchRequest(BaseModel):
     job_description: str = Field(min_length=100, max_length=10_000)
 
 
-@app.post("/match", responses={503: {"description": "No model is available right now"}})
+@app.post(
+    "/match",
+    responses={503: {"description": "The models or the portfolio are unavailable right now"}},
+)
 async def match(request: MatchRequest) -> JobMatch:
     """Which requirements of a job the portfolio shows, each with the pages that show it."""
     try:
-        result = await match_job(request.job_description)
-    except (AgentRunError, FallbackExceptionGroup) as error:
+        async with asyncio.timeout(MATCH_SECONDS):
+            result = await match_job(request.job_description)
+    except (AgentRunError, FallbackExceptionGroup, httpx2.HTTPError, TimeoutError) as error:
         # Type and status only: provider error bodies can name the account.
         logger.warning(
             "Job match failed: %s %s", type(error).__name__, getattr(error, "status_code", "")
         )
-        raise HTTPException(503, "No model is available right now. Try again later.") from error
+        raise HTTPException(
+            503, "The job match is unavailable right now. Try again later."
+        ) from error
     usage = result.usage
     logger.info(
         "Job match: model=%s requests=%d tokens=%d/%d cost_usd=%s",

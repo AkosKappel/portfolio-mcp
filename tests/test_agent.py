@@ -1,12 +1,15 @@
+import asyncio
 import json
 
 import httpx2
 import pytest
+from conftest import SITE_FILES
 from pydantic_ai import ModelMessage, ModelResponse, ToolCallPart, ToolReturnPart
 from pydantic_ai.exceptions import ModelHTTPError
 from pydantic_ai.models.function import AgentInfo, FunctionModel
 
 from portfolio_mcp import agent
+from portfolio_mcp import app as app_module
 from portfolio_mcp.agent import Assessment, Gap, Match, match_job, resolve, wrap
 from portfolio_mcp.app import app
 
@@ -86,6 +89,32 @@ async def test_match_endpoint_when_models_fail(
         raise ModelHTTPError(status_code=429, model_name="test")
 
     monkeypatch.setattr(agent, "default_model", lambda: FunctionModel(rate_limited))
+    response = await post_match("We are hiring a backend engineer. " * 5)
+    assert response.status_code == 503
+
+
+async def test_match_endpoint_when_a_model_hangs(
+    requests: list[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def hangs(messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
+        await asyncio.sleep(30)
+        raise AssertionError("not cancelled")
+
+    monkeypatch.setattr(agent, "default_model", lambda: FunctionModel(hangs))
+    monkeypatch.setattr(app_module, "MATCH_SECONDS", 0.1)
+    response = await post_match("We are hiring a backend engineer. " * 5)
+    assert response.status_code == 503
+
+
+async def test_match_endpoint_when_the_site_is_down(
+    requests: list[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def answer(messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
+        parts = [ToolCallPart(info.output_tools[0].name, json.dumps(ASSESSMENT))]
+        return ModelResponse(parts=parts)
+
+    monkeypatch.setattr(agent, "default_model", lambda: FunctionModel(answer))
+    monkeypatch.delitem(SITE_FILES, "/llms-full.txt")
     response = await post_match("We are hiring a backend engineer. " * 5)
     assert response.status_code == 503
 
