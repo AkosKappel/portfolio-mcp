@@ -11,6 +11,7 @@ import httpx2
 
 SITE = "https://akoskappel.dev"
 CACHE_SECONDS = 3600
+RETRY_SECONDS = 60
 
 Kind = Literal["project", "case_study"]
 # For each page kind: its heading in llms.txt.
@@ -83,11 +84,19 @@ def split_sections(markdown: str, url: str | None = None) -> list[Section]:
 
 def search_sections(sections: list[Section], query: str, limit: int) -> list[Section]:
     """Sections that contain the most query terms as whole words, best first."""
-    terms = {term.strip(".") for term in TERM.findall(query.lower())} - {""}
-    patterns = [re.compile(rf"(?<!\w){re.escape(term)}(?!\w)", re.IGNORECASE) for term in terms]
+    # Only the end is trimmed: without its dot, ".NET" would match "U-Net" and "net worth".
+    terms = {term.rstrip(".") for term in TERM.findall(query.lower())} - {""}
+    # The term comes first and the check before it last, so the scan can jump between occurrences
+    # of the term. A leading lookbehind would run at every character, many times slower.
+    # A term that starts with a symbol (escaped, so with a backslash) may follow a letter: ASP.NET.
+    patterns = [
+        re.compile(rf"{term}(?!\w)" + (rf"(?<!\w{term})" if term[0] != "\\" else ""))
+        for term in map(re.escape, terms)
+    ]
     scored = []
     for section in sections:
-        counts = [len(pattern.findall(section.text)) for pattern in patterns]
+        text = section.text.lower()
+        counts = [len(pattern.findall(text)) for pattern in patterns]
         matched = sum(1 for count in counts if count)
         if matched:
             scored.append((matched, sum(counts), section))
@@ -96,7 +105,8 @@ def search_sections(sections: list[Section], query: str, limit: int) -> list[Sec
 
 
 class Portfolio:
-    """Reads the site's Markdown and keeps each file for CACHE_SECONDS."""
+    """Reads the site's Markdown and keeps each file for CACHE_SECONDS, longer while the site
+    cannot be reached."""
 
     def __init__(self, client: httpx2.AsyncClient) -> None:
         self._client = client
@@ -106,8 +116,15 @@ class Portfolio:
         cached = self._cache.get(path)
         if cached and time.monotonic() - cached[0] < CACHE_SECONDS:
             return cached[1]
-        response = await self._client.get(path)
-        response.raise_for_status()
+        try:
+            response = await self._client.get(path)
+            response.raise_for_status()
+        except httpx2.HTTPError:
+            if cached is None:
+                raise
+            # Serve the old copy and ask the site again in RETRY_SECONDS.
+            self._cache[path] = (time.monotonic() - CACHE_SECONDS + RETRY_SECONDS, cached[1])
+            return cached[1]
         self._cache[path] = (time.monotonic(), response.text)
         return response.text
 

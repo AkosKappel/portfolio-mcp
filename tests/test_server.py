@@ -1,9 +1,10 @@
 import httpx2
 import pytest
+from conftest import SITE_FILES
 from fastmcp import Client
 from fastmcp.exceptions import ToolError
 
-from portfolio_mcp import server
+from portfolio_mcp import content, server
 from portfolio_mcp.content import SITE
 
 pytestmark = pytest.mark.anyio
@@ -67,6 +68,23 @@ async def test_search_profile_and_pages(requests: list[str]) -> None:
     ]
     result = await call("search", query="zod typescript")
     assert [s["url"] for s in result["result"]] == ["https://akoskappel.dev/projects/skysense"] * 2
+
+
+async def test_search_rejects_a_long_query(requests: list[str]) -> None:
+    with pytest.raises(ToolError, match="200 characters"):
+        await call("search", query="a " * 101)
+    assert requests == []
+
+
+async def test_old_copy_while_the_site_is_down(
+    requests: list[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    await call("list_pages")
+    monkeypatch.setattr(content, "CACHE_SECONDS", 0)
+    monkeypatch.setattr(content, "RETRY_SECONDS", 0)
+    monkeypatch.delitem(SITE_FILES, "/llms.txt")
+    assert len((await call("list_pages"))["result"]) == 2
+    assert requests == ["/llms.txt"] * 2
 
 
 async def test_files_are_cached(requests: list[str]) -> None:

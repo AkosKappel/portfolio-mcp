@@ -38,7 +38,12 @@ async def get_profile(
 ) -> str:
     """Ákos Kappel's profile as Markdown: the whole profile, or one section of it."""
     profile = await portfolio.profile()
-    return profile_section(profile, section) if section else profile
+    if not section:
+        return profile
+    try:
+        return profile_section(profile, section)
+    except ValueError as error:
+        raise ToolError(str(error)) from error
 
 
 @mcp.tool(annotations=READ_ONLY)
@@ -60,7 +65,10 @@ async def get_page(slug: str) -> str:
 
 @mcp.tool(annotations=READ_ONLY)
 async def search(
-    query: Annotated[str, Field(description="Keywords such as 'Kubernetes' or 'React Native'")],
+    # Every term is counted in every section, so an unlimited query could block the server.
+    query: Annotated[
+        str, Field(max_length=200, description="Keywords such as 'Kubernetes' or 'React Native'")
+    ],
     limit: Annotated[int, Field(ge=1, le=20)] = 5,
 ) -> list[Section]:
     """Sections of the profile and all pages that mention the keywords, best match first,

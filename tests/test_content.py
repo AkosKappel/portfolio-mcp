@@ -24,6 +24,12 @@ def test_whole_words_only() -> None:
 def test_terms_with_symbols() -> None:
     assert titles("C#") == ["Backend"]
     assert titles("node.js") == ["Backend"]
+    assert titles("Vue.") == ["Frontend"]
+
+
+def test_dotnet_is_not_net() -> None:
+    sections = [Section("Thesis", "u1", "U-Net and net worth"), Section("API", "u2", "ASP.NET")]
+    assert [s.title for s in search_sections(sections, ".NET", 5)] == ["API"]
 
 
 def test_case_insensitive_and_limited() -> None:
