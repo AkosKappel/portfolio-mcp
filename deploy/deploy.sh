@@ -10,7 +10,6 @@ cd "$(dirname "$0")"
 repo=AkosKappel/portfolio-mcp
 image=ghcr.io/akoskappel/portfolio-mcp
 url=$(grep '^PUBLIC_URL=' .env | cut -d= -f2-)
-previous=$(grep '^IMAGE_TAG=' .env | cut -d= -f2-)
 
 if [[ $# -ge 1 ]]; then
   tag=$1
@@ -21,14 +20,21 @@ else
   tag="sha-${sha:0:7}"
 fi
 
-if [[ "$tag" == "$previous" ]]; then
+# The container decides what is running: .env already names the new tag when a deploy fails.
+# One that is up but failed the smoke test is deployed again too.
+container=$(docker inspect -f '{{.Config.Image}} {{.State.Health.Status}}' portfolio-mcp-prod-app 2>/dev/null || true)
+if [[ "$container" == "$image:$tag healthy" && "$(tail -n 1 deploys.log 2>/dev/null)" != *" failed" ]]; then
   echo "Already running $tag"
   exit 0
 fi
+running=${container%% *}
+running=${running##*:}
+# The last version that deployed well, other than this one.
+previous=$(awk -v tag="$tag" '$NF == "ok" && $(NF - 1) != tag { last = $(NF - 1) } END { print last }' deploys.log 2>/dev/null || true)
 docker manifest inspect "$image:$tag" >/dev/null ||
   { echo "Image $image:$tag not found on GHCR" >&2; exit 1; }
 
-echo "Deploying $tag (running: $previous)"
+echo "Deploying $tag (running: ${running:-none})"
 sed -i "s/^IMAGE_TAG=.*/IMAGE_TAG=$tag/" .env
 docker compose pull -q app
 docker compose up -d
@@ -54,11 +60,13 @@ if [[ "$state" == "healthy" ]]; then
     sleep 5
   done
 fi
-echo "$(date -Iseconds) $previous -> $tag $result" >>deploys.log
+echo "$(date -Iseconds) ${running:-none} -> $tag $result" >>deploys.log
 
 if [[ "$result" != ok ]]; then
   echo "Deploy of $tag failed. Logs: docker compose logs app nginx" >&2
-  echo "Back to the previous version: ./deploy.sh $previous" >&2
+  if [[ -n "$previous" ]]; then
+    echo "Back to the previous version: ./deploy.sh $previous" >&2
+  fi
   exit 1
 fi
 echo "Deployed $tag"

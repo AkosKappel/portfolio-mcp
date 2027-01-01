@@ -52,8 +52,8 @@ After CI on `main` is green, in `~/deploy/portfolio-mcp`:
 It finds the commit of the latest green CI run (`gh`), checks that the image exists, sets
 `IMAGE_TAG`, pulls, starts, waits for the health check and runs `smoke.sh` against the
 public URL (health, then a `list_pages` call that reads the live portfolio). Each deploy is
-appended to `deploys.log`. `./deploy.sh sha-1234567` deploys a given tag, which is also how
-to go back.
+appended to `deploys.log`. Running it again after a failed deploy deploys again.
+`./deploy.sh sha-1234567` deploys a given tag, which is also how to go back.
 
 When a file in this `deploy/` folder changed, copy it to the deploy folder before running
 the script; after a change to `nginx/default.conf`, `docker compose exec nginx nginx -s reload`.
