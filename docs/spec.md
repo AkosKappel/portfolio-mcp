@@ -26,7 +26,7 @@ The server reads these over HTTP and keeps no copy in the repository, so the por
 
 | Part | Choice |
 | --- | --- |
-| Language | Python 3.14, uv, ruff, pytest |
+| Language | Python 3.15, uv, ruff, pytest |
 | MCP server | FastMCP, Streamable HTTP |
 | Agent service | FastAPI, one app with the MCP server ([0001](decisions/0001-one-service-for-mcp-and-agent.md)) |
 | LLM layer | Pydantic AI: structured output, MCP client, OpenTelemetry built in |

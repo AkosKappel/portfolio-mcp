@@ -22,8 +22,8 @@ RUN apt-get update \
     && apt-get upgrade -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/* \
     && useradd --system --no-create-home app \
-    && rm -rf /usr/local/bin/pip* /usr/local/lib/python3.14/site-packages/pip* \
-        /usr/local/lib/python3.14/ensurepip
+    && rm -rf /usr/local/bin/pip* /usr/local/lib/python3.15/site-packages/pip* \
+        /usr/local/lib/python3.15/ensurepip
 # The project is installed into the virtual environment, so no source is copied.
 COPY --from=build /app/.venv /app/.venv
 ENV PATH=/app/.venv/bin:$PATH \
