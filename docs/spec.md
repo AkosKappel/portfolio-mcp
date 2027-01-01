@@ -34,7 +34,7 @@ The server reads these over HTTP and keeps no copy in the repository, so the por
 
 ## Hosting
 
-On the home server, like the other self-hosted apps: `~/deploy/portfolio-mcp` with Docker Compose, the image from GHCR, nginx in front, a Cloudflare Tunnel and `mcp.akoskappel.dev`. nginx rate-limits each visitor. The agent endpoint gets a rate limit, because each request costs free-tier quota. Azure Container Apps with Terraform is an optional later step.
+On the home server, like the other self-hosted apps: `~/deploy/portfolio-mcp` with Docker Compose, the image from GHCR, nginx in front, a Cloudflare Tunnel and `mcp.akoskappel.dev`. nginx rate-limits each visitor. The agent endpoint also has hourly and daily limits in the app (`limits.py`), per visitor and for everyone, because each request costs free-tier quota. Azure Container Apps with Terraform is an optional later step.
 
 ## Milestones
 

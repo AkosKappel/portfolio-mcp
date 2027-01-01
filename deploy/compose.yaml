@@ -27,6 +27,9 @@ services:
       OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
       OTEL_EXPORTER_OTLP_HEADERS: ${OTEL_EXPORTER_OTLP_HEADERS:-}
       OTEL_SERVICE_NAME: portfolio-mcp
+      # uvicorn takes the visitor's address from X-Forwarded-For only from nginx on app-network.
+      # Without it, all visitors share one visitor's job-match limit.
+      FORWARDED_ALLOW_IPS: 172.16.0.0/12
     logging:
       driver: json-file
       options:

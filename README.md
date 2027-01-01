@@ -10,6 +10,8 @@ Status: in development. Design and milestones are in [docs/spec.md](docs/spec.md
 
 Every match is traced with OpenTelemetry (exported to Logfire): the model requests with their tokens, the MCP tool calls, and the totals with an estimated cost at list prices. The response carries the same numbers in `usage`. Error messages are left out of the traces, because they can quote the job description.
 
+A visitor can run 5 matches an hour and 20 a day, all visitors together 30 and 100; more get a 429. The day starts at midnight Pacific time, like Gemini's daily quota.
+
 ## Tools and resources
 
 | Name | What it returns |

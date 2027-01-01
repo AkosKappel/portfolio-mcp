@@ -12,6 +12,7 @@ from portfolio_mcp import agent
 from portfolio_mcp import app as app_module
 from portfolio_mcp.agent import Assessment, Gap, Match, match_job, resolve, wrap
 from portfolio_mcp.app import app
+from portfolio_mcp.limits import VISITOR_PER_HOUR, MatchLimiter
 
 pytestmark = pytest.mark.anyio
 
@@ -65,6 +66,11 @@ async def test_match_job_uses_the_mcp_tools(requests: list[str]) -> None:
     assert result.model == "function:search_then_answer:"
 
 
+@pytest.fixture(autouse=True)
+def fresh_limits(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(app_module, "limiter", MatchLimiter())
+
+
 async def test_the_home_page_proves_no_skill(requests: list[str]) -> None:
     def invents(messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
         claim = {"skill": "Rust", "evidence": "", "urls": ["https://akoskappel.dev/"]}
@@ -91,6 +97,16 @@ async def test_match_endpoint(requests: list[str], monkeypatch: pytest.MonkeyPat
 
 async def test_match_endpoint_rejects_short_input() -> None:
     assert (await post_match("Python dev")).status_code == 422
+
+
+async def test_match_endpoint_limits_a_visitor(
+    requests: list[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(agent, "default_model", lambda: FunctionModel(search_then_answer))
+    await post_match("too short, so not counted")
+    job = "We are hiring a backend engineer. " * 5
+    statuses = [(await post_match(job)).status_code for _ in range(VISITOR_PER_HOUR + 1)]
+    assert statuses == [200] * VISITOR_PER_HOUR + [429]
 
 
 async def test_match_endpoint_when_models_fail(

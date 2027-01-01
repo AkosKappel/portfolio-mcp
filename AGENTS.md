@@ -31,6 +31,7 @@ uv only (`uv.lock`). Commands that call a model need `--env-file .env` (copy `.e
 | `src/portfolio_mcp/server.py` | MCP tools and resources, thin wrappers over `content.py` |
 | `src/portfolio_mcp/agent.py` | Job-match agent: prompt, output model, model chain, citation filter |
 | `src/portfolio_mcp/telemetry.py` | OpenTelemetry setup: OTLP export when `OTEL_EXPORTER_OTLP_ENDPOINT` is set ([0004](docs/decisions/0004-traces-to-logfire-over-otlp.md)) |
+| `src/portfolio_mcp/limits.py` | Hourly and daily limits on job matches, per visitor and for everyone |
 | `src/portfolio_mcp/app.py` | FastAPI app: `/match`, with the MCP app mounted for `/mcp` and `/health` |
 | `evals/` | Eval cases (`cases.json`), runner, and dated reports of local runs in `results/`; CI runs it weekly ([0002](docs/decisions/0002-evals-weekly-in-ci.md)) |
 | `Dockerfile` | Image published to `ghcr.io/akoskappel/portfolio-mcp` by CI on `main` |
