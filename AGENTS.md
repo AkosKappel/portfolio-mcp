@@ -46,5 +46,5 @@ uv only (`uv.lock`). Commands that call a model need `--env-file .env` (copy `.e
 - **No LLM in the MCP server.** Only the agent calls a model, and only through the MCP tools.
 - **Evaluation decides.** A prompt or model change is kept when the eval supports it. Run it before merging such a change, save the report as `evals/results/<date>-<model>.md` and commit it with the change.
 - **Citations are checked in code.** A matched skill keeps only URLs of real portfolio pages; with none left it moves to missing. Never relax this to make an eval pass.
-- **No visitor text in traces.** Spans carry numbers (tokens, cost, counts), never the job description: keep `include_content=False`.
+- **No visitor text in traces.** Spans carry numbers (tokens, cost, counts), never the job description: keep `include_content=False`, and export through `WithoutErrorText`, since error messages can quote it.
 - **Secrets.** Model API keys and the Logfire API key live in `.env` (ignored). `.env.example` lists the names only.

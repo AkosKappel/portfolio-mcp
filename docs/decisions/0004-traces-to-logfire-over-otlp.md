@@ -18,7 +18,7 @@ Logfire, through the plain OpenTelemetry SDK and OTLP exporter rather than the L
 
 ## Consequences
 
-- Job description text stays out of the traces (`include_content=False`), since visitors write it; the numbers stay in.
+- Job description text stays out of the traces (`include_content=False`), since visitors write it; the numbers stay in. Error messages and stack traces can quote it, so the exporter removes them and keeps the error type.
 - Cost is an estimate at the providers' paid list prices (genai-prices). The free tiers in use charge nothing, so it shows what the traffic would cost, not a bill.
 - Without the endpoint setting nothing is exported, so tests, local runs and CI need no token.
 - A one-line log per match (model, requests, tokens, cost) keeps the basics visible without Logfire.

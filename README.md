@@ -8,7 +8,7 @@ Status: in development. Design and milestones are in [docs/spec.md](docs/spec.md
 
 `POST /match` with `{"job_description": "..."}` returns which requirements of the job the portfolio shows, each with a sentence of evidence and the pages that show it, and which it does not. An agent ([Pydantic AI](https://ai.pydantic.dev)) reads the portfolio through the MCP tools below, on free model tiers with fallback. Every cited URL is checked in code: a claim without a real portfolio page behind it is moved to missing. Eval cases, including prompt-injection attempts, run weekly in CI ([evals/](evals/cases.json)).
 
-Every match is traced with OpenTelemetry (exported to Logfire): the model requests with their tokens, the MCP tool calls, and the totals with an estimated cost at list prices. The response carries the same numbers in `usage`.
+Every match is traced with OpenTelemetry (exported to Logfire): the model requests with their tokens, the MCP tool calls, and the totals with an estimated cost at list prices. The response carries the same numbers in `usage`. Error messages are left out of the traces, because they can quote the job description.
 
 ## Tools and resources
 
