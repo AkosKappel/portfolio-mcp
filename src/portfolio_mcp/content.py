@@ -71,14 +71,15 @@ def split_sections(markdown: str, url: str | None = None) -> list[Section]:
     which is how llms-full.txt is laid out (## Skills -> /skills).
     """
     sections = []
-    h2 = ""
+    # The introduction above the first ## is on the About page too. The home page is no evidence:
+    # with its URL accepted, a made-up skill could pass for a proven one.
+    h2 = "About"
     for block in re.split(r"\n(?=#{1,3} )", markdown.strip()):
         heading = block.partition("\n")[0]
         title = heading.lstrip("#").strip()
         if heading.startswith("## "):
             h2 = title
-        page_url = url or (f"{SITE}/{h2.lower()}" if h2 else SITE)
-        sections.append(Section(title, page_url, block.strip()))
+        sections.append(Section(title, url or f"{SITE}/{h2.lower()}", block.strip()))
     return sections
 
 

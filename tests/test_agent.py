@@ -65,6 +65,17 @@ async def test_match_job_uses_the_mcp_tools(requests: list[str]) -> None:
     assert result.model == "function:search_then_answer:"
 
 
+async def test_the_home_page_proves_no_skill(requests: list[str]) -> None:
+    def invents(messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
+        claim = {"skill": "Rust", "evidence": "", "urls": ["https://akoskappel.dev/"]}
+        answer = {"summary": "", "matched": [claim], "missing": []}
+        return ModelResponse(parts=[ToolCallPart(info.output_tools[0].name, json.dumps(answer))])
+
+    result = await match_job("A backend role with Rust.", FunctionModel(invents))
+    assert result.matched == []
+    assert [gap.skill for gap in result.missing] == ["Rust"]
+
+
 async def post_match(job_description: str) -> httpx2.Response:
     transport = httpx2.ASGITransport(app)
     async with httpx2.AsyncClient(transport=transport, base_url="http://test") as client:
