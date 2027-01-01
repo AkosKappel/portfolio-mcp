@@ -9,7 +9,7 @@ from portfolio_mcp.content import SITE, Portfolio
 
 models.ALLOW_MODEL_REQUESTS = False
 
-SITE_FILES = {
+SITE_FILES: dict[str, str | int] = {
     "/llms.txt": """# Ákos Kappel
 
 > Full-Stack Software Engineer.
@@ -64,8 +64,9 @@ def requests(monkeypatch: pytest.MonkeyPatch) -> list[str]:
 
     def handler(request: httpx2.Request) -> httpx2.Response:
         seen.append(request.url.path)
-        text = SITE_FILES.get(request.url.path)
-        return httpx2.Response(200, text=text) if text else httpx2.Response(404)
+        text = SITE_FILES.get(request.url.path, 404)
+        # A number is a status to answer with instead of a file.
+        return httpx2.Response(text) if isinstance(text, int) else httpx2.Response(200, text=text)
 
     client = httpx2.AsyncClient(base_url=SITE, transport=httpx2.MockTransport(handler))
     monkeypatch.setattr(server, "portfolio", Portfolio(client))

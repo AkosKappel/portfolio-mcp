@@ -70,6 +70,22 @@ async def test_search_profile_and_pages(requests: list[str]) -> None:
     assert [s["url"] for s in result["result"]] == ["https://akoskappel.dev/projects/skysense"] * 2
 
 
+async def test_search_skips_a_missing_page(
+    requests: list[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delitem(SITE_FILES, "/projects/core3.md")
+    result = await call("search", query="zod")
+    assert [s["title"] for s in result["result"]] == ["Technical details"]
+
+
+async def test_search_fails_when_a_page_cannot_be_read(
+    requests: list[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setitem(SITE_FILES, "/projects/core3.md", 503)
+    with pytest.raises(ToolError):
+        await call("search", query="zod")
+
+
 async def test_search_rejects_a_long_query(requests: list[str]) -> None:
     with pytest.raises(ToolError, match="200 characters"):
         await call("search", query="a " * 101)

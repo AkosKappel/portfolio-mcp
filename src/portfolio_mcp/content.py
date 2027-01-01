@@ -1,6 +1,7 @@
 """Portfolio content, read from the plain-text exports of akoskappel.dev."""
 
 import asyncio
+import logging
 import re
 import time
 from dataclasses import dataclass, replace
@@ -8,6 +9,8 @@ from typing import Literal
 from urllib.parse import urlsplit
 
 import httpx2
+
+logger = logging.getLogger(__name__)
 
 SITE = "https://akoskappel.dev"
 CACHE_SECONDS = 3600
@@ -145,6 +148,17 @@ class Portfolio:
         # The path llms.txt links to, since a page's kind does not fix where it lives.
         return await self._fetch(f"{urlsplit(match.url).path}.md")
 
+    async def _page_or_nothing(self, page: Page) -> str:
+        """A page's text, or nothing when llms.txt lists a page the site no longer has. Other
+        errors still fail the search: a result without an unreachable page would be misleading."""
+        try:
+            return await self.page(page.slug, page.kind)
+        except httpx2.HTTPStatusError as error:
+            if error.response.status_code != 404:
+                raise
+            logger.warning("Listed page is missing: %s", page.url)
+            return ""
+
     async def urls(self) -> set[str]:
         """Every page URL the tools link to: the full pages and the profile's section pages."""
         sections = split_sections(await self.profile())
@@ -153,7 +167,7 @@ class Portfolio:
     async def search(self, query: str, limit: int) -> list[Section]:
         pages = await self.pages()
         profile, *texts = await asyncio.gather(
-            self.profile(), *(self.page(page.slug, page.kind) for page in pages)
+            self.profile(), *(self._page_or_nothing(page) for page in pages)
         )
         # Profile entries such as "### SkySense (2026, personal)" link to their own page.
         urls = {page.title: page.url for page in pages}
